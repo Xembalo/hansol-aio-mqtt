@@ -54,4 +54,8 @@ if [ -n "$MQTT_QOS" ]; then
   MY_ARGS="$MY_ARGS --mqtt_qos $MQTT_QOS"
 fi
 
+if [ -n "$LOG_LEVEL" ]; then
+  MY_ARGS="$MY_ARGS --log_level $LOG_LEVEL"
+fi
+
 exec python3 aio-mqtt.py $MY_ARGS

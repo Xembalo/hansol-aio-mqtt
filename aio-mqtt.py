@@ -37,7 +37,11 @@ HADEVICE = None
 
 
 #Name of temporary file storage
-MISSING_INSERTS_FILE_NAME = "missing_inserts.txt"
+DATA_DIR = "/data"
+LOG_DIR = "/log"
+MISSING_INSERTS_FILE_NAME = os.path.join(DATA_DIR, "missing_inserts.txt")
+LOG_FILE_NAME = os.path.join(LOG_DIR, "qhome_endless.log")
+LOG_LEVEL = "DEBUG"
 
 #Read Table Cell next to a given cell by its content
 def findValue(soup, caption):
@@ -121,7 +125,7 @@ def readStats(session, with_errors):
             else:
                 err = {"category":"WARNUNG","title":"UNBEKANNTER FEHLER","action":"Unbekannter Fehler","code":errcode,"state":"ON"}
         else:
-            err = {"state":"OFF"}
+            err = {"category":"","title":"","action":"","code":"","state":"OFF"}
         
         return battery, pv1, pv2, demand, feedin, load, temp, err
     else:
@@ -218,163 +222,164 @@ def insertIntoMariadb(logdate, battery, pv1, pv2, demand, feedin, consumption, t
 #push auto discovery info for home assistant
 def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
     logging.info("pushing online message and auto discovery info for home assistant")
+    if mqttclient.connected_flag and not mqttclient.sent_configuration_flag:
     
-    #Status/Alive Message
-    mqttclient.publish(MQTT_TOPIC + "/state", "online", qos=MQTT_QOS, retain=True)
+        #Status/Alive Message
+        mqttclient.publish(MQTT_TOPIC + "/state", "online", qos=MQTT_QOS, retain=True)
 
-    sensor = HASensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_state",
-        name="Status",
-        state_topic=MQTT_TOPIC + "/state",
-        device=device        
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_state",
+            name="Status",
+            state_topic=MQTT_TOPIC + "/state",
+            device=device        
+        )
+        sensor.publish(mqttclient)
     
-    #Sensor config
-    sensor = HASensorBattery(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_battery",
-        name="Batterie",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.battery }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        #Sensor config
+        sensor = HASensorBattery(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_battery",
+            name="Batterie",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.battery }}"
+        )
+        sensor.publish(mqttclient)
     
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_pv1",
-        name="Photovoltaik 1",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        icon="mdi:solar-power",
-        value_template="{{ value_json.pv1 }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_pv1",
+            name="Photovoltaik 1",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            icon="mdi:solar-power",
+            value_template="{{ value_json.pv1 }}"
+        )
+        sensor.publish(mqttclient)
+        
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_pv2",
+            name="Photovoltaik 2",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            icon="mdi:solar-power",
+            value_template="{{ value_json.pv2 }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_demand_grid",
+            name="Entnahme vom Netz",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.demandgrid }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_feedin_grid",
+            name="Einspeisung ins Netz",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.feedingrid }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_consumption",
+            name="Hausverbrauch",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.consumption }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_demand_battery",
+            name="Entnahme aus Batterie",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.demandbattery }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorEnergy(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_feedin_battery",
+            name="Einspeisung in Batterie",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.feedinbattery }}"
+        )
+        sensor.publish(mqttclient)
+
+        sensor = HASensorTemperature(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_temperature",
+            name="Temperatur",
+            state_topic=MQTT_TOPIC + "/values",
+            device=device,
+            value_template="{{ value_json.temperature }}"
+        )
+        sensor.publish(mqttclient)
     
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_pv2",
-        name="Photovoltaik 2",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        icon="mdi:solar-power",
-        value_template="{{ value_json.pv2 }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        #Errorstate
+        sensor = HABinarySensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_error",
+            name="Fehler",
+            state_topic=MQTT_TOPIC + "/errors",
+            device=device,
+            device_class=HADeviceClassBinarySensor.PROBLEM,
+            value_template="{{ value_json.state }}"
+        )
+        sensor.publish(mqttclient)
 
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_demand_grid",
-        name="Entnahme vom Netz",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.demandgrid }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_errorcode",
+            name="Fehlercode",
+            state_topic=MQTT_TOPIC + "/errors",
+            device=device,
+            value_template="{{ value_json.code }}"
+        )
+        sensor.publish(mqttclient)
 
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_feedin_grid",
-        name="Einspeisung ins Netz",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.feedingrid }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_errorcategory",
+            name="Fehlerkategorie",
+            state_topic=MQTT_TOPIC + "/errors",
+            device=device,
+            value_template="{{ value_json.category }}"
+        )
+        sensor.publish(mqttclient)
 
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_consumption",
-        name="Hausverbrauch",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.consumption }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_errortitle",
+            name="Fehlertitel",
+            state_topic=MQTT_TOPIC + "/errors",
+            device=device,
+            value_template="{{ value_json.title }}"
+        )
+        sensor.publish(mqttclient)
 
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_demand_battery",
-        name="Entnahme aus Batterie",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.demandbattery }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensorEnergy(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_feedin_battery",
-        name="Einspeisung in Batterie",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.feedinbattery }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensorTemperature(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_temperature",
-        name="Temperatur",
-        state_topic=MQTT_TOPIC + "/values",
-        device=device,
-        value_template="{{ value_json.temperature }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-    
-    #Errorstate
-    sensor = HABinarySensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_error",
-        name="Fehler",
-        state_topic=MQTT_TOPIC + "/errors",
-        device=device,
-        device_class=HADeviceClassBinarySensor.PROBLEM,
-        value_template="{{ value_json.state }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_errorcode",
-        name="Fehlercode",
-        state_topic=MQTT_TOPIC + "/errors",
-        device=device,
-        value_template="{{ value_json.code }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_errorcategory",
-        name="Fehlerkategorie",
-        state_topic=MQTT_TOPIC + "/errors",
-        device=device,
-        value_template="{{ value_json.category }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_errortitle",
-        name="Fehlertitel",
-        state_topic=MQTT_TOPIC + "/errors",
-        device=device,
-        value_template="{{ value_json.title }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
-
-    sensor = HASensor(
-        node_id=MQTT_TOPIC,
-        unique_id=MQTT_TOPIC + "_erroraction",
-        name="Fehleraktion",
-        state_topic=MQTT_TOPIC + "/errors",
-        device=device,
-        value_template="{{ value_json.action }}"
-    )
-    sensor.publish(mqttclient,MQTT_QOS)
+        sensor = HASensor(
+            node_id=MQTT_TOPIC,
+            unique_id=MQTT_TOPIC + "_erroraction",
+            name="Fehleraktion",
+            state_topic=MQTT_TOPIC + "/errors",
+            device=device,
+            value_template="{{ value_json.action }}"
+        )
+        sensor.publish(mqttclient)
 
 def pushMqttStats(mqttclient, logdate, battery, pv1, pv2, demandgrid, feedingrid, consumption, temp, feedinbattery, demandbattery, err):  
     data = {}
@@ -393,15 +398,15 @@ def pushMqttStats(mqttclient, logdate, battery, pv1, pv2, demandgrid, feedingrid
     mqttclient.publish(MQTT_TOPIC + "/values", json.dumps(data), qos=MQTT_QOS)
     mqttclient.publish(MQTT_TOPIC + "/errors", json.dumps(err), qos=MQTT_QOS)
 
-def mqttOnConnect(client, userdata, flags, rc):
-    if rc==0:
+def mqttOnConnect(client, userdata, flags, reason_code, properties):
+    if reason_code == 0:
         logging.info('MQTT connected')
         client.connected_flag = True
         pushMqttConfig(client, HADEVICE)
     else:
-        logging.info("Bad connection Returned code=",rc)
+        logging.info("Bad connection Returned code=", reason_code)
     
-def mqttOnDisconnect(client, userdata, rc):
+def mqttOnDisconnect(client, userdata, flags, reason_code, properties):
     logging.info("MQTT disconnected")
     client.connected_flag = False
 
@@ -411,6 +416,7 @@ def signalHandler(signal, frame):
     loopEnabled = False
 
 def parseArguments():
+    global LOG_LEVEL
     global ESS_HOST
     global MARIADB_ENABLED
     global MARIADB_HOST
@@ -451,9 +457,13 @@ def parseArguments():
     group.add_argument("--mqtt_user",              help="Username for your mqtt broker", metavar='username')
     group.add_argument("--mqtt_pass",              help="Password for your mqtt broker", metavar='password')
     group.add_argument("--mqtt_qos",               type=int, choices=[0, 1], default=0, help="QoS of your messages [0/1]", metavar='qos-level')
+
+    parser.add_argument("--log_level", choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"], default=LOG_LEVEL,
+                        help="Logging level (default: %(default)s)")
    
     args = parser.parse_args()
 
+    LOG_LEVEL                   = args.log_level
     ESS_HOST                    = args.ess_host
     MARIADB_ENABLED             = args.mariadb_enabled
     MARIADB_HOST                = args.mariadb_host
@@ -472,10 +482,21 @@ def parseArguments():
 
 
 def main():
-    logging.basicConfig(filename='qhome_endless.log', encoding='utf-8', level=logging.DEBUG, format='%(asctime)s %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
+    parseArguments()
+
+    os.makedirs(DATA_DIR, exist_ok=True)
+    os.makedirs(LOG_DIR, exist_ok=True)
+    logging.basicConfig(
+        handlers=[
+            logging.FileHandler(LOG_FILE_NAME, encoding='utf-8'),
+            logging.StreamHandler(sys.stdout),
+        ],
+        level=getattr(logging, LOG_LEVEL),
+        format='%(asctime)s %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
+    )
     logging.info('Script started')
 
-    parseArguments()
     if not MARIADB_ENABLED and not MQTT_ENABLED:
         print('DB and MQTT disabled, nothing to do for me')
         sys.exit()
@@ -488,8 +509,9 @@ def main():
 
     if MQTT_ENABLED:
         mqtt.Client.connected_flag = False
+        mqtt.Client.sent_configuration_flag = False
 
-        client = mqtt.Client(MQTT_CLIENT_IDENTIFIER)
+        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, MQTT_CLIENT_IDENTIFIER)
         client.on_connect = mqttOnConnect
         client.on_disconnect = mqttOnDisconnect
 

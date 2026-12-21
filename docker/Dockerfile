@@ -13,10 +13,13 @@ ENV MQTT_TOPIC=
 ENV MQTT_HOST=
 ENV MQTT_PORT=
 ENV MQTT_QOS=
+ENV LOG_LEVEL=DEBUG
 
 ENV TZ=Europe/Berlin
 
 WORKDIR /usr/src/app
+RUN mkdir -p /data /log
+VOLUME ["/data", "/log"]
 
 COPY docker/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

@@ -54,7 +54,13 @@ docker push username/imagename
 The script parameters can be specified via environment variables:
 
 ```
-docker container run -e ESS_HOST=localhost -e MARIADB_ENABLED=1 -e ... username/imagename
+docker container run \
+  -v /path/on/host/data:/data \
+  -v /path/on/host/log:/log \
+  -e ESS_HOST=localhost \
+  -e MARIADB_ENABLED=1 \
+  -e LOG_LEVEL=INFO \
+  username/imagename
 
 ENV ESS_HOST=
 ENV MARIADB_ENABLED=
@@ -69,7 +75,12 @@ ENV MQTT_TOPIC=
 ENV MQTT_HOST=
 ENV MQTT_PORT=
 ENV MQTT_QOS=
+ENV LOG_LEVEL=DEBUG
 ```
+<>
+The container stores `missing_inserts.txt` in `/data` and `qhome_endless.log` in `/log`.
+Mount host directories at those paths to keep the files persistent and accessible outside the container.
+Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`; logs are written to both the log file and Docker's log output.
 
 ## Integration in Home Assistant
 
