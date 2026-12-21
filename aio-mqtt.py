@@ -13,7 +13,7 @@ import logging
 import os
 import csv
  
-from mqtt_homeassistant_utils import HADevice, HASensor, HABinarySensor, HASensorEnergy, HASensorPower, HASensorBattery, HASensorTemperature, HADeviceClassBinarySensor
+from mqtt_homeassistant_utils import HADevice, HAAvailability, HASensor, HABinarySensor, HASensorPower, HASensorBattery, HASensorTemperature, HADeviceClassBinarySensor
 from errorcodes import errorcodes
 
 #global Variables
@@ -250,20 +250,16 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
         #Status/Alive Message
         mqttclient.publish(MQTT_TOPIC + "/state", "online", qos=MQTT_QOS, retain=True)
 
+        haAvailability = HAAvailability(topic=MQTT_TOPIC + "/state")
+
         sensors = [
-            HASensor(
-                node_id=MQTT_TOPIC,
-                unique_id=MQTT_TOPIC + "_state",
-                name="Status",
-                state_topic=MQTT_TOPIC + "/state",
-                device=device
-            ),
             HASensorBattery(
                 node_id=MQTT_TOPIC,
                 unique_id=MQTT_TOPIC + "_battery",
                 name="Batterie",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.battery }}"
             ),
             HASensorPower(
@@ -272,6 +268,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Photovoltaik 1 Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 icon="mdi:solar-power",
                 value_template="{{ value_json.pv1 }}"
             ),
@@ -281,6 +278,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Photovoltaik 2 Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 icon="mdi:solar-power",
                 value_template="{{ value_json.pv2 }}"
             ),
@@ -290,6 +288,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Entnahme vom Netz Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.demandgrid }}"
             ),
             HASensorPower(
@@ -298,6 +297,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Einspeisung ins Netz Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.feedingrid }}"
             ),
             HASensorPower(
@@ -306,6 +306,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Hausverbrauch Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.consumption }}"
             ),
             HASensorPower(
@@ -314,6 +315,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Entnahme aus Batterie Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.demandbattery }}"
             ),
             HASensorPower(
@@ -322,6 +324,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Einspeisung in Batterie Leistung",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.feedinbattery }}"
             ),
             HASensorTemperature(
@@ -330,6 +333,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Temperatur",
                 state_topic=MQTT_TOPIC + "/values",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.temperature }}"
             ),
             HABinarySensor(
@@ -338,6 +342,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Fehler",
                 state_topic=MQTT_TOPIC + "/errors",
                 device=device,
+                availability=haAvailability,
                 device_class=HADeviceClassBinarySensor.PROBLEM,
                 value_template="{{ value_json.state }}"
             ),
@@ -347,6 +352,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Fehlercode",
                 state_topic=MQTT_TOPIC + "/errors",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.code }}"
             ),
             HASensor(
@@ -355,6 +361,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Fehlerkategorie",
                 state_topic=MQTT_TOPIC + "/errors",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.category }}"
             ),
             HASensor(
@@ -363,6 +370,7 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Fehlertitel",
                 state_topic=MQTT_TOPIC + "/errors",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.title }}"
             ),
             HASensor(
@@ -371,8 +379,9 @@ def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
                 name="Fehleraktion",
                 state_topic=MQTT_TOPIC + "/errors",
                 device=device,
+                availability=haAvailability,
                 value_template="{{ value_json.action }}"
-            ),
+            )
         ]
 
         for sensor in sensors:
