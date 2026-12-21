@@ -6,28 +6,28 @@ if [ -n "$ESS_HOST" ]; then
   MY_ARGS="$MY_ARGS --ess_host $ESS_HOST"
 fi
 
-if [ -n "$MARIADB_ENABLED" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_enabled"
+if [ -n "$DATABASE_SYSTEM" ]; then
+  MY_ARGS="$MY_ARGS --database_system $DATABASE_SYSTEM"
 fi
 
-if [ -n "$MARIADB_HOST" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_host $MARIADB_HOST"
+if [ -n "$DATABASE_HOST" ]; then
+  MY_ARGS="$MY_ARGS --database_host $DATABASE_HOST"
 fi
 
-if [ -n "$MARIADB_PORT" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_port $MARIADB_PORT"
+if [ -n "$DATABASE_PORT" ]; then
+  MY_ARGS="$MY_ARGS --database_port $DATABASE_PORT"
 fi
 
-if [ -n "$MARIADB_USER" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_user $MARIADB_USER"
+if [ -n "$DATABASE_USER" ]; then
+  MY_ARGS="$MY_ARGS --database_user $DATABASE_USER"
 fi
 
-if [ -n "$MARIADB_PASS" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_pass $MARIADB_PASS"
+if [ -n "$DATABASE_PASS" ]; then
+  MY_ARGS="$MY_ARGS --database_pass $DATABASE_PASS"
 fi
 
-if [ -n "$MARIADB_DATABASE" ]; then
-  MY_ARGS="$MY_ARGS --mariadb_database $MARIADB_DATABASE"
+if [ -n "$DATABASE_NAME" ]; then
+  MY_ARGS="$MY_ARGS --database_name $DATABASE_NAME"
 fi
 
 if [ -n "$MQTT_ENABLED" ]; then

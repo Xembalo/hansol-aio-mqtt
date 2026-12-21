@@ -3,7 +3,6 @@
 import requests
 from bs4 import BeautifulSoup
 import time
-import pymysql
 import paho.mqtt.client as mqtt
 import json
 import sys
@@ -11,20 +10,20 @@ import argparse
 import signal
 import logging
 import os
-import csv
  
 from mqtt_homeassistant_utils import HADevice, HAAvailability, HASensor, HABinarySensor, HASensorPower, HASensorBattery, HASensorTemperature, HADeviceClassBinarySensor
 from errorcodes import errorcodes
+from database import Database
 
 #global Variables
 loopEnabled = True
 ESS_HOST = ""
-MARIADB_ENABLED = False
-MARIADB_HOST = ""
-MARIADB_PORT = 0
-MARIADB_USER = ""
-MARIADB_PASS = ""
-MARIADB_DATABASE = ""
+DATABASE_SYSTEM = ""
+DATABASE_HOST = ""
+DATABASE_PORT = None
+DATABASE_USER = ""
+DATABASE_PASS = ""
+DATABASE_NAME = ""
 MQTT_ENABLED = False
 MQTT_CLIENT_IDENTIFIER = ""
 MQTT_TOPIC = ""
@@ -39,10 +38,8 @@ HADEVICE = None
 KWH_PER_MINUTE_TO_WATTS = 60_000
 
 
-#Name of temporary file storage
-DATA_DIR = "/data"
+#Name of log file storage
 LOG_DIR = "/log"
-MISSING_INSERTS_FILE_NAME = os.path.join(DATA_DIR, "missing_inserts.txt")
 LOG_FILE_NAME = os.path.join(LOG_DIR, "qhome_endless.log")
 LOG_LEVEL = "DEBUG"
 
@@ -182,65 +179,6 @@ def calcStats(session):
         demandbatteryavg = consumptionavg + feedingridavg - pv1avg - pv2avg - demandgridavg
     
     return batteryavg, pv1avg, pv2avg, demandgridavg, feedingridavg, consumptionavg, tempavg, feedinbatteryavg, demandbatteryavg, err
-
-def generateInsert(values):
-    return f"INSERT INTO logs (date, demand, feedin, consumption, battery_percent, pv, pv1, pv2, temperature) VALUES (str_to_date('{values[0]}', '%Y-%m-%d %H:%i:%s'), {values[1]}, {values[2]}, {values[3]}, {values[4]}, {values[5]}, {values[6]}, {values[7]}, {values[8]})"
-
-def importMissingInsertsIntoMariadb(conn):
-    success = True
-
-    if os.path.exists(MISSING_INSERTS_FILE_NAME):
-        with open(MISSING_INSERTS_FILE_NAME) as f:
-            reader = csv.reader(f)
-            for line in reader:
-                try:
-                    cur = conn.cursor()
-                    query = generateInsert(tuple(line))
-                    cur.execute(query)
-                except:
-                    success = False
-            
-            if success:
-                conn.commit()
-        
-        if success:
-            os.remove(MISSING_INSERTS_FILE_NAME)
-
-def logMissingInsertToFile(csv_values):
-    with open(MISSING_INSERTS_FILE_NAME, 'a') as f:
-        file_writer = csv.writer(f, lineterminator='\n')
-        file_writer.writerow(csv_values)
-
-def insertIntoMariadb(logdate, battery, pv1, pv2, demand, feedin, consumption, temp):
-    pv = pv1 + pv2
-    csv_values = (logdate, demand, feedin, consumption, battery, pv, pv1, pv2, temp)
-    query = generateInsert(csv_values)
-
-    success = False
-    try:
-        conn  = pymysql.connect(
-                    host=MARIADB_HOST, 
-                    user=MARIADB_USER, 
-                    password=MARIADB_PASS, 
-                    database=MARIADB_DATABASE,
-                    port = MARIADB_PORT
-                    )
-        cur  = conn.cursor()
-        
-        cur.execute(query)
-        conn.commit()
-
-        success = True
-    except pymysql.Error as err:
-        logMissingInsertToFile(csv_values)
-        success = False
-    
-    if success:
-        importMissingInsertsIntoMariadb(conn)
-    try:
-        conn.close()
-    except:
-        pass
 
 #push auto discovery info for home assistant
 def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
@@ -426,12 +364,12 @@ def signalHandler(signal, frame):
 def parseArguments():
     global LOG_LEVEL
     global ESS_HOST
-    global MARIADB_ENABLED
-    global MARIADB_HOST
-    global MARIADB_PORT
-    global MARIADB_USER
-    global MARIADB_PASS
-    global MARIADB_DATABASE
+    global DATABASE_SYSTEM
+    global DATABASE_HOST
+    global DATABASE_PORT
+    global DATABASE_USER
+    global DATABASE_PASS
+    global DATABASE_NAME
     global MQTT_ENABLED
     global MQTT_CLIENT_IDENTIFIER
     global MQTT_TOPIC
@@ -448,13 +386,13 @@ def parseArguments():
     group = parser.add_argument_group('Reqired')         
     group.add_argument("--ess_host", help="Host or IP of your Samsung/Hansol AIO ESS (e.g. \"192.168.1.25\")", required=True)
 
-    group = parser.add_argument_group('MariaDB/MySQL')  
-    group.add_argument("--mariadb_enabled",  default=False, help="Enable logging to mariadb/mysql", action="store_true")
-    group.add_argument("--mariadb_host",     help="Host or IP of your database (e.g. localhost)", metavar='host/ip')
-    group.add_argument("--mariadb_port",     type=int, default=3306, help="Port of your database (default: %(default)s)", metavar='port')
-    group.add_argument("--mariadb_user",     help="Username", metavar='username')
-    group.add_argument("--mariadb_pass",     help="Password", metavar='password')
-    group.add_argument("--mariadb_database", help="Database in your mariadb/mysql instance", metavar='database')
+    group = parser.add_argument_group('Database')
+    group.add_argument("--database_system", default="", help="Database backend (mariadb or postgres; empty disables database logging)")
+    group.add_argument("--database_host",     help="Host or IP of your database", metavar='host/ip')
+    group.add_argument("--database_port",     type=int, help="Database port (default: 3306 for MariaDB, 5432 for PostgreSQL)", metavar='port')
+    group.add_argument("--database_user",     help="Database username", metavar='username')
+    group.add_argument("--database_pass",     help="Database password", metavar='password')
+    group.add_argument("--database_name",     help="Database name", metavar='database')
 
     group = parser.add_argument_group('MQTT')  
     group.add_argument("--mqtt_enabled",           default=False, help="Enable publish stats to MQTT", action="store_true")
@@ -473,12 +411,12 @@ def parseArguments():
 
     LOG_LEVEL                   = args.log_level
     ESS_HOST                    = args.ess_host
-    MARIADB_ENABLED             = args.mariadb_enabled
-    MARIADB_HOST                = args.mariadb_host
-    MARIADB_PORT                = args.mariadb_port
-    MARIADB_USER                = args.mariadb_user
-    MARIADB_PASS                = args.mariadb_pass
-    MARIADB_DATABASE            = args.mariadb_database
+    DATABASE_SYSTEM             = args.database_system.strip().lower()
+    DATABASE_HOST               = args.database_host
+    DATABASE_PORT               = args.database_port
+    DATABASE_USER               = args.database_user
+    DATABASE_PASS               = args.database_pass
+    DATABASE_NAME               = args.database_name
     MQTT_ENABLED                = args.mqtt_enabled
     MQTT_CLIENT_IDENTIFIER      = args.mqtt_client_identifier
     MQTT_TOPIC                  = args.mqtt_topic
@@ -488,11 +426,17 @@ def parseArguments():
     MQTT_PASS                   = args.mqtt_pass
     MQTT_QOS                    = args.mqtt_qos
 
+    if DATABASE_PORT is None:
+        if DATABASE_SYSTEM == "mariadb":
+            DATABASE_PORT = 3306
+        elif DATABASE_SYSTEM == "postgres":
+            DATABASE_PORT = 5432
+        else:
+            DATABASE_PORT = None
 
 def main():
     parseArguments()
 
-    os.makedirs(DATA_DIR, exist_ok=True)
     os.makedirs(LOG_DIR, exist_ok=True)
     logging.basicConfig(
         handlers=[
@@ -505,7 +449,18 @@ def main():
     )
     logging.info('Script started')
 
-    if not MARIADB_ENABLED and not MQTT_ENABLED:
+    db = Database(
+        database_system=DATABASE_SYSTEM,
+        database_config={
+            "host": DATABASE_HOST,
+            "port": DATABASE_PORT,
+            "user": DATABASE_USER,
+            "password": DATABASE_PASS,
+            "database": DATABASE_NAME
+        },
+    )
+
+    if not db.enabled and not MQTT_ENABLED:
         print('DB and MQTT disabled, nothing to do for me')
         sys.exit()
 
@@ -547,12 +502,10 @@ def main():
         now = time.strftime("%Y-%m-%d %H:%M")
         
         #calc only if useful
-        if MARIADB_ENABLED or MQTT_ENABLED: 
+        if db.enabled or MQTT_ENABLED:
             batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg, feedinbatteryavg, demandbatteryavg, err = calcStats(session)
 
-        #insert into db
-        if MARIADB_ENABLED: 
-            insertIntoMariadb(now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg)
+        db.insert(now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg)
 
         #push to mqtt and quits connection
         if MQTT_ENABLED and client.connected_flag: 

@@ -1,0 +1,2 @@
+class DatabaseBackendError(Exception):
+    pass

@@ -3,3 +3,4 @@ PyMySQL
 BeautifulSoup4
 requests
 mqtt-homeassistant-utils
+psycopg[binary]

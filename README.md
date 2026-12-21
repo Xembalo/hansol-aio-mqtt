@@ -18,13 +18,15 @@ To use the script, select one of the following options to get started:
 If you want to use all functions, you need the following:
 
 - a Home Assistant installation
-- a MariaDB/MySQL database
+- a MariaDB/MySQL or PostgreSQL database
 - a MQTT broker, for example [Mosquitto](https://mosquitto.org/)
 - a runtime environment with Python3, which is available 24/7 in the local network.
 
 ### Setting up the database
 
-Basically, the script `init_db.sql` can be used to initialize die database. However, the user name and password should still be adjusted.
+For MariaDB/MySQL, use `init_db.sql` to initialize the database and adjust the user name and password.
+For PostgreSQL, create the database and user, then run `init_postgres.sql` against that database.
+The PostgreSQL backend currently stores raw `logs` rows only; it does not create MariaDB's aggregate tables or triggers.
 
 ### Setting up the environment (Python)
 
@@ -34,7 +36,7 @@ The script requires Python3. It is best installed in a `venv`.
 cd /path/to/dir/hansol-aio-mqtt
 python3 -m venv .
 source bin/activate
-pip install paho-mqtt PyMySQL BeautifulSoup4 requests
+pip install paho-mqtt PyMySQL BeautifulSoup4 requests "psycopg[binary]"
 python3 aio-mqtt.py --help
 ```
 
@@ -58,17 +60,28 @@ docker container run \
   -v /path/on/host/data:/data \
   -v /path/on/host/log:/log \
   -e ESS_HOST=localhost \
-  -e MARIADB_ENABLED=1 \
+  -e DATABASE_SYSTEM=mariadb \
   -e LOG_LEVEL=INFO \
   username/imagename
 
+docker container run \
+  -v /path/on/host/data:/data \
+  -v /path/on/host/log:/log \
+  -e ESS_HOST=localhost \
+  -e DATABASE_SYSTEM=postgres \
+  -e DATABASE_HOST=postgres.example.local \
+  -e DATABASE_USER=qhome \
+  -e DATABASE_PASS=secret \
+  -e DATABASE_NAME=qhome \
+  username/imagename
+
 ENV ESS_HOST=
-ENV MARIADB_ENABLED=
-ENV MARIADB_HOST=
-ENV MARIADB_PORT=
-ENV MARIADB_USER=
-ENV MARIADB_PASS=
-ENV MARIADB_DATABASE=
+ENV DATABASE_SYSTEM=
+ENV DATABASE_HOST=
+ENV DATABASE_PORT=
+ENV DATABASE_USER=
+ENV DATABASE_PASS=
+ENV DATABASE_NAME=
 ENV MQTT_ENABLED=
 ENV MQTT_CLIENT_IDENTIFIER=
 ENV MQTT_TOPIC=
@@ -77,6 +90,9 @@ ENV MQTT_PORT=
 ENV MQTT_QOS=
 ENV LOG_LEVEL=DEBUG
 ```
+
+`DATABASE_SYSTEM` is optional: leave it empty or unset to disable database logging. Set it to `mariadb` or `postgres` to select the backend. InfluxDB is not implemented yet.
+The database connection settings use the same `DATABASE_*` variables for either backend. `DATABASE_PORT` is optional and defaults to `3306` for MariaDB or `5432` for PostgreSQL.
 <>
 The container stores `missing_inserts.txt` in `/data` and `qhome_endless.log` in `/log`.
 Mount host directories at those paths to keep the files persistent and accessible outside the container.
