@@ -25,7 +25,6 @@ COPY docker/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY docker/argparser.sh .
-COPY aio-mqtt.py .
-COPY errorcodes.py .
+COPY *.py .
 
 CMD ["./argparser.sh"]
