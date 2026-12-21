@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import psycopg
 
 from database_errors import DatabaseBackendError
@@ -11,14 +13,25 @@ class PostgresLogger:
         self.password = password
         self.database = database
 
-    @staticmethod
-    def _generate_insert(values):
-        return f"INSERT INTO logs (date, demand, feedin, consumption, battery_percent, pv, pv1, pv2, temperature) VALUES (TO_TIMESTAMP('{values[0]}', 'YYYY-MM-DD HH24:MI:SS')::timestamp, {values[1]}, {values[2]}, {values[3]}, {values[4]}, {values[5]}, {values[6]}, {values[7]}, {values[8]})"
-
     def insert(self, logdate, battery, pv1, pv2, demand, feedin, consumption, temp):
         pv = pv1 + pv2
-        csv_values = (logdate, demand, feedin, consumption, battery, pv, pv1, pv2, temp)
-        query = self._generate_insert(csv_values)
+        values = (
+            datetime.strptime(logdate, "%Y-%m-%d %H:%M"),
+            demand,
+            feedin,
+            consumption,
+            battery,
+            pv,
+            pv1,
+            pv2,
+            temp,
+        )
+        query = """
+            INSERT INTO logs (
+                date, demand, feedin, consumption, battery_percent,
+                pv, pv1, pv2, temperature
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """
 
         try:
             with psycopg.connect(

@@ -387,7 +387,7 @@ def parseArguments():
     group.add_argument("--ess_host", help="Host or IP of your Samsung/Hansol AIO ESS (e.g. \"192.168.1.25\")", required=True)
 
     group = parser.add_argument_group('Database')
-    group.add_argument("--database_system", default="", help="Database backend (mariadb or postgres; empty disables database logging)")
+    group.add_argument("--database_system", default="", help="Database backend (mariadb/mysql or postgres; empty disables database logging)")
     group.add_argument("--database_host",     help="Host or IP of your database", metavar='host/ip')
     group.add_argument("--database_port",     type=int, help="Database port (default: 3306 for MariaDB, 5432 for PostgreSQL)", metavar='port')
     group.add_argument("--database_user",     help="Database username", metavar='username')
@@ -427,7 +427,7 @@ def parseArguments():
     MQTT_QOS                    = args.mqtt_qos
 
     if DATABASE_PORT is None:
-        if DATABASE_SYSTEM == "mariadb":
+        if DATABASE_SYSTEM in ("mariadb", "mysql"):
             DATABASE_PORT = 3306
         elif DATABASE_SYSTEM == "postgres":
             DATABASE_PORT = 5432
@@ -471,6 +471,8 @@ def main():
     signal.signal(signal.SIGINT, signalHandler)
 
     if MQTT_ENABLED:
+        logging.info("MQTT enabled, try to connect to broker")
+
         mqtt.Client.connected_flag = False
         mqtt.Client.sent_configuration_flag = False
 

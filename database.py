@@ -21,7 +21,7 @@ class Database:
             raise ValueError("Database configuration is required when database logging is enabled")
 
         backend_config = dict(database_config)
-        if database_system == "mariadb":
+        if database_system in ("mariadb", "mysql"):
             self._backend = MariaDBLogger(**backend_config)
         elif database_system == "postgres":
             self._backend = PostgresLogger(**backend_config)
@@ -91,6 +91,7 @@ class Database:
 
         values = (logdate, battery, pv1, pv2, demand, feedin, consumption, temp)
         try:
+            logging.debug("Inserting into database: %s", values)
             self._backend.insert(*values)
         except DatabaseBackendError as error:
             self._queue_insert(values)
