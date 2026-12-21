@@ -13,7 +13,7 @@ import logging
 import os
 import csv
  
-from mqtt_homeassistant_utils import HADevice, HASensor, HABinarySensor, HASensorEnergy, HASensorBattery, HASensorTemperature, HADeviceClassBinarySensor
+from mqtt_homeassistant_utils import HADevice, HASensor, HABinarySensor, HASensorEnergy, HASensorPower, HASensorBattery, HASensorTemperature, HADeviceClassBinarySensor
 from errorcodes import errorcodes
 
 #global Variables
@@ -34,6 +34,9 @@ MQTT_QOS = 0
 MQTT_USER = ""
 MQTT_PASS = ""
 HADEVICE = None
+
+# calcStats returns energy per minute; MQTT power sensors need watts.
+KWH_PER_MINUTE_TO_WATTS = 60_000
 
 
 #Name of temporary file storage
@@ -243,176 +246,152 @@ def insertIntoMariadb(logdate, battery, pv1, pv2, demand, feedin, consumption, t
 def pushMqttConfig(mqttclient: mqtt.Client, device: HADevice):
     logging.info("pushing online message and auto discovery info for home assistant")
     if mqttclient.connected_flag and not mqttclient.sent_configuration_flag:
-    
+        
         #Status/Alive Message
         mqttclient.publish(MQTT_TOPIC + "/state", "online", qos=MQTT_QOS, retain=True)
 
-        sensor = HASensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_state",
-            name="Status",
-            state_topic=MQTT_TOPIC + "/state",
-            device=device        
-        )
-        sensor.publish(mqttclient)
-    
-        #Sensor config
-        sensor = HASensorBattery(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_battery",
-            name="Batterie",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.battery }}"
-        )
-        sensor.publish(mqttclient)
-    
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_pv1",
-            name="Photovoltaik 1",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            icon="mdi:solar-power",
-            value_template="{{ value_json.pv1 }}"
-        )
-        sensor.publish(mqttclient)
-        
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_pv2",
-            name="Photovoltaik 2",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            icon="mdi:solar-power",
-            value_template="{{ value_json.pv2 }}"
-        )
-        sensor.publish(mqttclient)
+        sensors = [
+            HASensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_state",
+                name="Status",
+                state_topic=MQTT_TOPIC + "/state",
+                device=device
+            ),
+            HASensorBattery(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_battery",
+                name="Batterie",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.battery }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_pv1_power",
+                name="Photovoltaik 1 Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                icon="mdi:solar-power",
+                value_template="{{ value_json.pv1 }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_pv2_power",
+                name="Photovoltaik 2 Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                icon="mdi:solar-power",
+                value_template="{{ value_json.pv2 }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_demand_grid_power",
+                name="Entnahme vom Netz Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.demandgrid }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_feedin_grid_power",
+                name="Einspeisung ins Netz Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.feedingrid }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_consumption_power",
+                name="Hausverbrauch Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.consumption }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_demand_battery_power",
+                name="Entnahme aus Batterie Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.demandbattery }}"
+            ),
+            HASensorPower(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_feedin_battery_power",
+                name="Einspeisung in Batterie Leistung",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.feedinbattery }}"
+            ),
+            HASensorTemperature(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_temperature",
+                name="Temperatur",
+                state_topic=MQTT_TOPIC + "/values",
+                device=device,
+                value_template="{{ value_json.temperature }}"
+            ),
+            HABinarySensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_error",
+                name="Fehler",
+                state_topic=MQTT_TOPIC + "/errors",
+                device=device,
+                device_class=HADeviceClassBinarySensor.PROBLEM,
+                value_template="{{ value_json.state }}"
+            ),
+            HASensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_errorcode",
+                name="Fehlercode",
+                state_topic=MQTT_TOPIC + "/errors",
+                device=device,
+                value_template="{{ value_json.code }}"
+            ),
+            HASensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_errorcategory",
+                name="Fehlerkategorie",
+                state_topic=MQTT_TOPIC + "/errors",
+                device=device,
+                value_template="{{ value_json.category }}"
+            ),
+            HASensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_errortitle",
+                name="Fehlertitel",
+                state_topic=MQTT_TOPIC + "/errors",
+                device=device,
+                value_template="{{ value_json.title }}"
+            ),
+            HASensor(
+                node_id=MQTT_TOPIC,
+                unique_id=MQTT_TOPIC + "_erroraction",
+                name="Fehleraktion",
+                state_topic=MQTT_TOPIC + "/errors",
+                device=device,
+                value_template="{{ value_json.action }}"
+            ),
+        ]
 
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_demand_grid",
-            name="Entnahme vom Netz",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.demandgrid }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_feedin_grid",
-            name="Einspeisung ins Netz",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.feedingrid }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_consumption",
-            name="Hausverbrauch",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.consumption }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_demand_battery",
-            name="Entnahme aus Batterie",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.demandbattery }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensorEnergy(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_feedin_battery",
-            name="Einspeisung in Batterie",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.feedinbattery }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensorTemperature(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_temperature",
-            name="Temperatur",
-            state_topic=MQTT_TOPIC + "/values",
-            device=device,
-            value_template="{{ value_json.temperature }}"
-        )
-        sensor.publish(mqttclient)
-    
-        #Errorstate
-        sensor = HABinarySensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_error",
-            name="Fehler",
-            state_topic=MQTT_TOPIC + "/errors",
-            device=device,
-            device_class=HADeviceClassBinarySensor.PROBLEM,
-            value_template="{{ value_json.state }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_errorcode",
-            name="Fehlercode",
-            state_topic=MQTT_TOPIC + "/errors",
-            device=device,
-            value_template="{{ value_json.code }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_errorcategory",
-            name="Fehlerkategorie",
-            state_topic=MQTT_TOPIC + "/errors",
-            device=device,
-            value_template="{{ value_json.category }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_errortitle",
-            name="Fehlertitel",
-            state_topic=MQTT_TOPIC + "/errors",
-            device=device,
-            value_template="{{ value_json.title }}"
-        )
-        sensor.publish(mqttclient)
-
-        sensor = HASensor(
-            node_id=MQTT_TOPIC,
-            unique_id=MQTT_TOPIC + "_erroraction",
-            name="Fehleraktion",
-            state_topic=MQTT_TOPIC + "/errors",
-            device=device,
-            value_template="{{ value_json.action }}"
-        )
-        sensor.publish(mqttclient)
+        for sensor in sensors:
+            sensor.publish(mqttclient)
 
 def pushMqttStats(mqttclient, logdate, battery, pv1, pv2, demandgrid, feedingrid, consumption, temp, feedinbattery, demandbattery, err):  
     data = {}
     data["date"] = logdate
     data["battery"] = battery
-    data["pv"] = round(pv1 + pv2, 5)
-    data["pv1"] = round(pv1, 5)
-    data["pv2"] = round(pv2, 5)
-    data["demandgrid"] = round(demandgrid, 5)
-    data["feedingrid"] = round(feedingrid, 5)
-    data["consumption"] = round(consumption, 5)
-    data["feedinbattery"] = round(feedinbattery, 5)
-    data["demandbattery"] = round(demandbattery, 5)
+
+    data["pv"] = round((pv1 + pv2) * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["pv1"] = round(pv1 * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["pv2"] = round(pv2 * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["demandgrid"] = round(demandgrid * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["feedingrid"] = round(feedingrid * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["consumption"] = round(consumption * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["feedinbattery"] = round(feedinbattery * KWH_PER_MINUTE_TO_WATTS, 2)
+    data["demandbattery"] = round(demandbattery * KWH_PER_MINUTE_TO_WATTS, 2)
+
     data["temperature"] = round(temp, 1)
     
     mqttclient.publish(MQTT_TOPIC + "/values", json.dumps(data), qos=MQTT_QOS)
