@@ -48,7 +48,14 @@ def findValue(soup, caption):
     return soup.find(string=caption).parent.next_sibling.contents[0].strip()
 
 def findErrors(soup):
-    return soup.find(string=" Error Code String ").parent.parent.next_sibling.next_sibling.contents[0].contents[0].strip().lstrip("|").rstrip("$")
+    error_string = soup.find(string=" Error Code String ").parent.parent.next_sibling.next_sibling.contents[0].contents[0].strip().strip("|$")
+    return list(dict.fromkeys(code.strip() for code in error_string.split("$") if code.strip()))
+
+def summarizeErrorField(values, separator="; "):
+    summary = separator.join(values)
+    if len(summary) > 255:
+        return summary[:252] + "..."
+    return summary
 
 #Read general information
 def readDeviceInfo(session):
@@ -116,16 +123,29 @@ def readStats(session, with_errors):
 
     #Evaluate Errors only once
     if with_errors:
-        errcode = findErrors(soup)
-        if errcode != "":
-            if errcode in errorcodes:
-                err = errorcodes[errcode]
-                err["code"] = errcode
-                err["state"] = "ON"
-            else:
-                err = {"category":"WARNUNG","title":"UNBEKANNTER FEHLER","action":"Unbekannter Fehler","code":errcode,"state":"ON"}
+        errcodes = findErrors(soup)
+        errors = []
+        for errcode in errcodes:
+            error = errorcodes.get(errcode, {
+                "category": "WARNUNG",
+                "title": "UNBEKANNTER FEHLER",
+                "action": "Unbekannter Fehler",
+            })
+            errors.append({**error, "code": errcode})
+
+        if errors:
+            err = {
+                "category": summarizeErrorField(
+                    dict.fromkeys(error["category"] for error in errors), ", "
+                ),
+                "title": summarizeErrorField(error["title"] for error in errors),
+                "action": summarizeErrorField(error["action"] for error in errors),
+                "code": summarizeErrorField((error["code"] for error in errors), ", "),
+                "state": "ON",
+                "errors": errors,
+            }
         else:
-            err = {"category":"","title":"","action":"","code":"","state":"OFF"}
+            err = {"category":"","title":"","action":"","code":"","state":"OFF","errors":[]}
         
         return battery, pv1, pv2, demand, feedin, load, temp, err
     else:
