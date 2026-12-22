@@ -1,13 +1,13 @@
 CREATE DATABASE IF NOT EXISTS `qhome` DEFAULT CHARACTER SET utf8 COLLATE utf8_general_ci;
 
-CREATE USER `qhome`@`localhost` IDENTIFIED BY 'qhome';
+CREATE USER `qhome`@`localhost` IDENTIFIED BY 'secret_password';
 
 GRANT ALL PRIVILEGES ON `qhome`.* TO `qhome`@`localhost`;
 
 USE `qhome`;
 
-CREATE TABLE `logs` (
-  `id` int(10) UNSIGNED NOT NULL,
+CREATE TABLE IF NOT EXISTS `logs` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `date` datetime NOT NULL,
   `demand` float NOT NULL,
   `feedin` float NOT NULL,
@@ -16,19 +16,13 @@ CREATE TABLE `logs` (
   `pv` float NOT NULL,
   `pv1` float NOT NULL,
   `pv2` float NOT NULL,  
-  `temperature` float NOT NULL
+  `temperature` float NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `date` (`date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-ALTER TABLE `logs`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `date` (`date`);
-
-ALTER TABLE `logs`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
-
-
-CREATE TABLE `daily_logs` (
-  `id` int(10) UNSIGNED NOT NULL,
+CREATE TABLE IF NOT EXISTS `daily_logs` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `date` date NOT NULL,
   `demand_max` float DEFAULT NULL,
   `demand_max_time` datetime DEFAULT NULL,
@@ -49,66 +43,43 @@ CREATE TABLE `daily_logs` (
   `temperature_min` float DEFAULT NULL,
   `temperature_min_time` datetime DEFAULT NULL,
   `temperature_max` float DEFAULT NULL,
-  `temperature_max_time` datetime DEFAULT NULL
+  `temperature_max_time` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `date` (`date`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-ALTER TABLE `daily_logs`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `date` (`date`) USING BTREE;
-
-ALTER TABLE `daily_logs`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
-
-
-CREATE TABLE `monthly_logs` (
-  `id` int(10) UNSIGNED NOT NULL,
+CREATE TABLE IF NOT EXISTS `monthly_logs` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `period` varchar(7) NOT NULL COMMENT 'YYYY-MM',
   `demand` float DEFAULT NULL,
   `feedin` float DEFAULT NULL,
   `consumption` float DEFAULT NULL,
-  `pv` float DEFAULT NULL
+  `pv` float DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `period` (`period`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-ALTER TABLE `monthly_logs`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `period` (`period`) USING BTREE;
-
-ALTER TABLE `monthly_logs`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
-
-
-CREATE TABLE `weekly_logs` (
-  `id` int(10) UNSIGNED NOT NULL,
+CREATE TABLE IF NOT EXISTS `weekly_logs` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `period` varchar(7) NOT NULL COMMENT 'YYYY-Week',
   `demand` float DEFAULT NULL,
   `feedin` float DEFAULT NULL,
   `consumption` float DEFAULT NULL,
-  `pv` float DEFAULT NULL
+  `pv` float DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `period` (`period`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-ALTER TABLE `weekly_logs`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `period` (`period`) USING BTREE;
-
-ALTER TABLE `weekly_logs`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
-
-
-CREATE TABLE `yearly_logs` (
-  `id` int(10) UNSIGNED NOT NULL,
+CREATE TABLE IF NOT EXISTS `yearly_logs` (
+  `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
   `year` smallint(5) UNSIGNED NOT NULL,
   `demand` float DEFAULT NULL,
   `feedin` float DEFAULT NULL,
   `consumption` float DEFAULT NULL,
-  `pv` float DEFAULT NULL
+  `pv` float DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `year` (`year`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-
-ALTER TABLE `yearly_logs`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `year` (`year`) USING BTREE;
-
-ALTER TABLE `yearly_logs`
-  MODIFY `id` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 DELIMITER $$
 CREATE TRIGGER `update_stats` BEFORE INSERT ON `logs`
