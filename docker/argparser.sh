@@ -50,6 +50,14 @@ if [ -n "${MQTT_HOST:-}" ]; then
   set -- "$@" "--mqtt_host=$MQTT_HOST"
 fi
 
+if [ -n "${MQTT_USER:-}" ]; then
+  set -- "$@" "--mqtt_user=$MQTT_USER"
+fi
+
+if [ -n "${MQTT_PASS:-}" ]; then
+  set -- "$@" "--mqtt_pass=$MQTT_PASS"
+fi
+
 if [ -n "${MQTT_PORT:-}" ]; then
   set -- "$@" "--mqtt_port=$MQTT_PORT"
 fi

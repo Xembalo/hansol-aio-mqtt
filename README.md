@@ -93,6 +93,8 @@ services:
       - MQTT_CLIENT_IDENTIFIER=hansol-aio
       - MQTT_TOPIC=hansol-aio
       - MQTT_HOST=mosquitto.example.local
+      - MQTT_USER=mqtt-user
+      - MQTT_PASS=secret
       - MQTT_PORT=1883
       - MQTT_QOS=0
 
@@ -128,7 +130,9 @@ The container stores missing database inserts in `/data` and his logs in `/log`.
 |MQTT_CLIENT_IDENTIFIER|how this script identifies at the mqtt broker|hansol-aio|
 |MQTT_TOPIC|topic prefix|hansol-aio|
 |MQTT_HOST|hostname or its internal containername from mqtt broker|mosquitto.example.local|
-|MQTT_PORT|post of the mqtt broker|1883|
+|MQTT_USER|username for the MQTT broker|mqtt-user|
+|MQTT_PASS|password for the MQTT broker|_secret_|
+|MQTT_PORT|port of the mqtt broker|1883|
 |MQTT_QOS|QoS of your messages [0/1]|0|
 |LOG_LEVEL|DEBUG, INFO, WARNING, ERROR or CRITICAL<br>logs are written to both the log file and Docker's log output|ERROR|
 
