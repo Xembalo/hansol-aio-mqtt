@@ -2,13 +2,13 @@
 
 Hansol AIO MQTT is a Python script for reading out the photovoltaic battery storage from Samsung or Hansol of the All-in-One series. [Hansol AIO photovoltaic devices](https://myess.hansoltechnics.com/prod/prod.do#1). 
 
-The maintenance page integrated there is read out twice a minute and the values determined for the battery level, house consumption, feed-in, grid withdrawal and PV production are made available for HomeAssistant via MQTT. The values can also be written directly to a MariaDB/MySQL database.
+The maintenance page integrated there is read out twice a minute and the values determined for the battery level, house consumption, feed-in, grid withdrawal and PV production are made available for HomeAssistant via MQTT. The values can also be written directly to a MariaDB/MySQL/Postgres database.
 
 I generally wrote the script for myself, as I want to evaluate the data over days, weeks and months. At the same time, however, I also wanted to use the energy display in [Home Assistant](https://www.home-assistant.io), so I decided to transfer the values via MQTT.
 
-## Download
+## Download the Repository
 
-To use the script, select one of the following options to get started:
+To use the script standalone, select one of the following options to get started:
 
 - Clone the repository: `git clone https://github.com/Xembalo/hansol-aio-mqtt.git`
 - [Fork, Clone, or Download on GitHub](https://github.com/Xembalo/hansol-aio-dashboard)
@@ -20,19 +20,18 @@ If you want to use all functions, you need the following:
 - a Home Assistant installation
 - a MariaDB/MySQL or PostgreSQL database
 - a MQTT broker, for example [Mosquitto](https://mosquitto.org/)
-- a runtime environment with Python3, which is available 24/7 in the local network.
+- a runtime environment with Python3 or Docker, which is available 24/7 in the local network
 
 ### Setting up the database
 
-For MariaDB/MySQL, use `init_db.sql` to initialize the database and adjust the user name and password.
-For PostgreSQL, create the database and user, then run `init_postgres.sql` against that database.
-The PostgreSQL backend currently stores raw `logs` rows only; it does not create MariaDB's aggregate tables or triggers.
+For MariaDB/MySQL, use `setup/init_db_mariadb.sql` to initialize the database and adjust the user name and password in the script.
+For PostgreSQL, use `setup/init_db_postgres.sql` the same way.
 
 ### Setting up the environment (Python)
 
 The script requires Python3. It is best installed in a `venv`. 
 
-```
+```bash
 cd /path/to/dir/hansol-aio-mqtt
 python3 -m venv .
 source bin/activate
@@ -46,57 +45,92 @@ The script can be integrated into systemd for permanent startup.
 
 ### Setting up the environment (Docker)
 
-Alternatively, the script can also be packaged in a Docker image. I run it on a Synology NAS, for example. The necessary files are located in the `docker` subfolder and can be accessed via 
+Alternatively, the script can also be packaged into a Docker image. For example, I run it on a Synology NAS. The required files are located in the `docker` subfolder and can be created using the following commands if you want to build the container yourself:
 
-```
+```bash
 docker build -t username/imagename .
 docker push username/imagename
 ```
 
+Alternatively, you can use [my container](https://hub.docker.com/r/xembalo/hansol-aio-mqtt/) directly, but please note: This was created purely as a hobby project for my own use; I haven't implemented a versioning scheme, and breaking changes may occur at any time.
+
 The script parameters can be specified via environment variables:
 
-```
+```bash
 docker container run \
   -v /path/on/host/data:/data \
   -v /path/on/host/log:/log \
-  -e ESS_HOST=localhost \
+  -e ESS_HOST=192.168.1.111 \
   -e DATABASE_SYSTEM=mariadb \
-  -e LOG_LEVEL=INFO \
-  username/imagename
-
-docker container run \
-  -v /path/on/host/data:/data \
-  -v /path/on/host/log:/log \
-  -e ESS_HOST=localhost \
-  -e DATABASE_SYSTEM=postgres \
-  -e DATABASE_HOST=postgres.example.local \
+  -e DATABASE_HOST=mariadb.example.local \
   -e DATABASE_USER=qhome \
   -e DATABASE_PASS=secret \
   -e DATABASE_NAME=qhome \
-  username/imagename
-
-ENV ESS_HOST=
-ENV DATABASE_SYSTEM=
-ENV DATABASE_HOST=
-ENV DATABASE_PORT=
-ENV DATABASE_USER=
-ENV DATABASE_PASS=
-ENV DATABASE_NAME=
-ENV MQTT_ENABLED=
-ENV MQTT_CLIENT_IDENTIFIER=
-ENV MQTT_TOPIC=
-ENV MQTT_HOST=
-ENV MQTT_PORT=
-ENV MQTT_QOS=
-ENV LOG_LEVEL=DEBUG
+  xembalo/hansol-aio-mqtt
 ```
 
-`DATABASE_SYSTEM` is optional: leave it empty or unset to disable database logging. Set it to `mariadb` or `postgres` to select the backend. InfluxDB is not implemented yet.
-The database connection settings use the same `DATABASE_*` variables for either backend. `DATABASE_PORT` is optional and defaults to `3306` for MariaDB or `5432` for PostgreSQL.
-<>
-The container stores `missing_inserts.txt` in `/data` and `qhome_endless.log` in `/log`.
-Mount host directories at those paths to keep the files persistent and accessible outside the container.
-Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`; logs are written to both the log file and Docker's log output.
+Or use Docker Compose to create a new `docker-compose.yml` file on your host based on the following template, and create two subfolders, `data` and `log`.
+
+```yml
+name: hansol-aio-mqtt
+
+services:
+  hansol-aio-mqtt:
+    image: xembalo/hansol-aio-mqtt:latest
+    container_name: hansol-aio-mqtt
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Berlin
+      - LOG_LEVEL=ERROR
+      - ESS_HOST=192.168.1.111
+      - DATABASE_SYSTEM=mariadb
+      - DATABASE_HOST=mariadb.example.local
+      - DATABASE_PORT=3306
+      - DATABASE_NAME=qhome
+      - DATABASE_USER=qhome
+      - DATABASE_PASS=secret
+      - MQTT_ENABLED=1
+      - MQTT_CLIENT_IDENTIFIER=hansol-aio
+      - MQTT_TOPIC=hansol-aio
+      - MQTT_HOST=mosquitto.example.local
+      - MQTT_PORT=1883
+      - MQTT_QOS=0
+
+    volumes:
+      - ./data:/data
+      - ./log:/log
+      
+    networks:
+      - infrastructure 
+      - default
+
+networks:
+  # in my case: connect to the network with mariadb and mosquitto, depends on your environment
+  infrastructure:
+    external: true
+    name: infrastructure
+  default:
+```
+
+The container stores missing database inserts in `/data` and his logs in `/log`. Failed database entries will be retried as soon as possible once the connection is reestablished. Mount host directories at those paths to keep the files persistent and accessible outside the container.
+
+| Variable | Description | Example|
+|-----------|--------------|----------|
+|TZ|Time Zone|Europe/Berlin|
+|ESS_HOST|Hostname or IP of you hansol device|192.168.1.111|
+|DATABASE_SYSTEM|used Database, keep it empty for no logging<br>Possible values: mariadb / mysql / postgres|mariadb|
+|DATABASE_HOST|database hostname or its internal containername|mariadb.example.local|
+|DATABASE_PORT|3306 for mariadb, 5432 for postgres|3306|
+|DATABASE_USER|database user|qhome|
+|DATABASE_PASS|database password|_secret_|
+|DATABASE_NAME|database name|qhome|
+|MQTT_ENABLED|publish sensor data via MQTT<br>keep it empty to disable mqtt|1|
+|MQTT_CLIENT_IDENTIFIER|how this script identifies at the mqtt broker|hansol-aio|
+|MQTT_TOPIC|topic prefix|hansol-aio|
+|MQTT_HOST|hostname or its internal containername from mqtt broker|mosquitto.example.local|
+|MQTT_PORT|post of the mqtt broker|1883|
+|MQTT_QOS|QoS of your messages [0/1]|0|
+|LOG_LEVEL|DEBUG, INFO, WARNING, ERROR or CRITICAL<br>logs are written to both the log file and Docker's log output|ERROR|
 
 ## Integration in Home Assistant
 
@@ -104,50 +138,19 @@ If MQTT integration is already active in Home Assistant, the new device and its 
 
 ![Preview of the MQTT view in Home Assistant](docs/ha-device.png)
 
-So that the sensors can be used in the energy dashboard, I had to create my own sensors in the `configuration.yaml` of Home Assistant:
+In order to use the sensors in the energy dashboard, I had to create helper for each sensor:
 
-```
-utility_meter:
-  feedin_battery:
-    source: sensor.einspeisung_in_batterie
-    name: QHome Einspeisung in Batterie
-    cycle: daily
-    delta_values: true
-  demand_battery:
-    source: sensor.entnahme_aus_batterie
-    name: QHome Entnahme aus Batterie
-    cycle: daily
-    delta_values: true
-  feedin_grid:
-    source: sensor.einspeisung_ins_netz
-    name: QHome Einspeisung ins Netz
-    cycle: daily
-    delta_values: true
-  demand_grid:
-    source: sensor.entnahme_vom_netz
-    name: QHome Entnahme vom Netz
-    cycle: daily
-    delta_values: true
-  consumptation:
-    source: sensor.hausverbrauch
-    name: QHome Hausverbrauch
-    cycle: daily
-    delta_values: true
-  photovoltaik_left:
-    source: sensor.photovoltaik_1
-    name: QHome Photovoltaik Links
-    cycle: daily
-    delta_values: true
-  photovoltaik_right:
-    source: sensor.photovoltaik_2
-    name: QHome Photovoltaik Rechts
-    cycle: daily
-    delta_values: true
-```
+* Integral sensor
+* Name: _Your choise, matches the input sensor_
+* Metric prefix: k (kilo)
+* Time unit: Hours
+* Input Sensor: _one for each, e.g. "Einspeisung in Batterie Leistung"_ 
+* Integration method: Trapezoidal rule
+* Precision: 1 or 2
+* Max sub-interval: _empty_
+* Device class: Energy
 
-**If anyone knows how to do it without, please let me know!**
-
-These sensors can then be used for the energy dashboard.
+These new helper-sensors can then be used for the energy dashboard.
 
 ![Preview of the energy dashboard in Home Assistant](docs/ha-energy.png)
 
@@ -168,4 +171,4 @@ Special thanks to the users from [Photovoltaikforum.com](www.photovoltaikforum.c
 
 All named trademarks and productnames are the property of their respective owners.
 
-Copyright 2019-2023 Sebastian Wienecke. Code released under the [MIT](https://github.com/Xembalo/hansol-aoi-dashboard/LICENSE) license.
+Copyright 2019-2026 Sebastian Wienecke. Code released under the [MIT](https://github.com/Xembalo/hansol-aoi-dashboard/LICENSE) license.
