@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS `qhome` DEFAULT CHARACTER SET utf8 COLLATE utf8_ge
 
 CREATE USER `qhome`@`localhost` IDENTIFIED BY 'secret_password';
 
-GRANT ALL PRIVILEGES ON `qhome`.* TO `qhome`@`localhost`;
+GRANT ALL PRIVILEGES ON `qhome`.* TO `qhome`@`%`;
 
 USE `qhome`;
 
