@@ -374,10 +374,10 @@ def mqttOnDisconnect(client, userdata, flags, reason_code, properties):
     logging.info("MQTT disconnected")
     client.connected_flag = False
 
-def signalHandler(signal, frame):
+def signalHandler(signal_number, frame):
     global loopEnabled
-    print("Got quit signal, cleaning up...")
     loopEnabled = False
+    raise SystemExit(0)
 
 def parseArguments():
     global LOG_LEVEL
@@ -485,56 +485,79 @@ def main():
     #create new session
     session = requests.Session()
 
-    #Signal Handler for interrupting the loop
+    #Stop the process cleanly for terminal interrupts and Docker shutdowns.
     signal.signal(signal.SIGINT, signalHandler)
+    signal.signal(signal.SIGTERM, signalHandler)
 
-    if MQTT_ENABLED:
-        logging.info("MQTT enabled, try to connect to broker")
+    client = None
+    mqtt_loop_started = False
 
-        mqtt.Client.connected_flag = False
-        mqtt.Client.sent_configuration_flag = False
+    try:
+        if MQTT_ENABLED:
+            logging.info("MQTT enabled, try to connect to broker")
 
-        client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, MQTT_CLIENT_IDENTIFIER)
-        client.on_connect = mqttOnConnect
-        client.on_connect_fail = mqttOnConnectFail
-        client.on_disconnect = mqttOnDisconnect
+            mqtt.Client.connected_flag = False
+            mqtt.Client.sent_configuration_flag = False
 
-        if MQTT_USER != "":
-            client.username_pw_set(username=MQTT_USER,password=MQTT_PASS)
+            client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, MQTT_CLIENT_IDENTIFIER)
+            client.on_connect = mqttOnConnect
+            client.on_connect_fail = mqttOnConnectFail
+            client.on_disconnect = mqttOnDisconnect
 
-        client.will_set(MQTT_TOPIC + "/state","offline",MQTT_QOS,retain=True)
+            if MQTT_USER != "":
+                client.username_pw_set(username=MQTT_USER,password=MQTT_PASS)
 
-        #read device info, only if MQTT is enabled
-        readDeviceInfo(session)
+            client.will_set(MQTT_TOPIC + "/state","offline",MQTT_QOS,retain=True)
 
-        client.reconnect_delay_set(min_delay=1, max_delay=60)
-        client.connect_async(MQTT_BROKER_ADDRESS, MQTT_PORT)
-        logging.info("Starting MQTT background loop; connecting to broker")
-        client.loop_start()
-    
-    while loopEnabled:
-        logging.info("main loop")
+            #read device info, only if MQTT is enabled
+            readDeviceInfo(session)
 
-        #log the current time
-        now = time.strftime("%Y-%m-%d %H:%M")
-        
-        #calc only if useful
-        if db.enabled or MQTT_ENABLED:
-            batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg, feedinbatteryavg, demandbatteryavg, err = calcStats(session)
+            client.reconnect_delay_set(min_delay=1, max_delay=60)
+            client.connect_async(MQTT_BROKER_ADDRESS, MQTT_PORT)
+            logging.info("Starting MQTT background loop; connecting to broker")
+            mqtt_loop_started = True
+            client.loop_start()
 
-        db.insert(now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg)
+        while loopEnabled:
+            logging.info("main loop")
 
-        #push to mqtt and quits connection
-        if MQTT_ENABLED and client.connected_flag: 
-            pushMqttStats(client, now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg, feedinbatteryavg, demandbatteryavg, err)
-        
-        #wait another 30 seconds
-        time.sleep(30.0 - time.time() % 30.0)
+            #log the current time
+            now = time.strftime("%Y-%m-%d %H:%M")
 
-    #send last message
-    client.publish(MQTT_TOPIC + "/state", "offline", qos=MQTT_QOS, retain=True)
-    client.loop_stop()  
-    client.disconnect() 
+            #calc only if useful
+            if db.enabled or MQTT_ENABLED:
+                batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg, feedinbatteryavg, demandbatteryavg, err = calcStats(session)
+
+            db.insert(now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg)
+
+            #push to mqtt and quits connection
+            if MQTT_ENABLED and client.connected_flag:
+                pushMqttStats(client, now, batteryavg, pv1avg, pv2avg, demandavg, feedingridavg, consumptiongridavg, tempavg, feedinbatteryavg, demandbatteryavg, err)
+
+            #wait another 30 seconds
+            time.sleep(30.0 - time.time() % 30.0)
+    finally:
+        if client is not None and mqtt_loop_started:
+            try:
+                if client.is_connected():
+                    offline_message = client.publish(
+                        MQTT_TOPIC + "/state",
+                        "offline",
+                        qos=MQTT_QOS,
+                        retain=True,
+                    )
+                    if offline_message.rc == mqtt.MQTT_ERR_SUCCESS:
+                        offline_message.wait_for_publish(timeout=5)
+                    else:
+                        logging.warning(
+                            "Could not publish MQTT offline status: %s",
+                            offline_message.rc,
+                        )
+            finally:
+                try:
+                    client.disconnect()
+                finally:
+                    client.loop_stop()
 
 if __name__ == "__main__":
    main()
