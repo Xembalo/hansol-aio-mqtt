@@ -124,7 +124,7 @@ The container stores missing database inserts in `/data` and his logs in `/log`.
 |DATABASE_USER|database user|qhome|
 |DATABASE_PASS|database password|_secret_|
 |DATABASE_NAME|database name|qhome|
-|MQTT_ENABLED|publish sensor data via MQTT<br>keep it empty to disable mqtt|1|
+|MQTT_ENABLED|publish sensor data via MQTT<br>keep it empty or set it to 0 to disable mqtt|1|
 |MQTT_CLIENT_IDENTIFIER|how this script identifies at the mqtt broker|hansol-aio|
 |MQTT_TOPIC|topic prefix|hansol-aio|
 |MQTT_HOST|hostname or its internal containername from mqtt broker|mosquitto.example.local|
