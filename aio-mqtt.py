@@ -18,6 +18,7 @@ from database import Database
 #global Variables
 loopEnabled = True
 ESS_HOST = ""
+ESS_REQUEST_TIMEOUT = (3.05, 10)
 DATABASE_SYSTEM = ""
 DATABASE_HOST = ""
 DATABASE_PORT = None
@@ -64,8 +65,13 @@ def readDeviceInfo(session):
     for attempt in range(10):
         try:
             logging.info("Fetching device info attempt %s", str(attempt))
-            response = session.get("http://" + ESS_HOST + ":21710/f0")
-        except:
+            response = session.get(
+                "http://" + ESS_HOST + ":21710/f0",
+                timeout=ESS_REQUEST_TIMEOUT,
+            )
+            response.raise_for_status()
+        except requests.RequestException as error:
+            logging.warning("Could not fetch device info: %s", error)
             time.sleep(10)
         else:
             break
@@ -77,7 +83,11 @@ def readDeviceInfo(session):
     model = findValue(soup, "EMS-Model Name")
     version = findValue(soup, "EMS Version")
 
-    response = session.get("http://" + ESS_HOST + ":21710/f8")
+    response = session.get(
+        "http://" + ESS_HOST + ":21710/f8",
+        timeout=ESS_REQUEST_TIMEOUT,
+    )
+    response.raise_for_status()
     soup = BeautifulSoup(response.text, features="html.parser")
 
     sn = findValue(soup, "S-Number")
@@ -97,8 +107,13 @@ def readStats(session, with_errors):
     for attempt in range(10):
         try:
             logging.info("Fetching statts attempt %s", str(attempt))
-            response = session.get("http://" + ESS_HOST + ":21710/f8")
-        except:
+            response = session.get(
+                "http://" + ESS_HOST + ":21710/f8",
+                timeout=ESS_REQUEST_TIMEOUT,
+            )
+            response.raise_for_status()
+        except requests.RequestException as error:
+            logging.warning("Could not fetch stats: %s", error)
             time.sleep(10)
         else:
             break
