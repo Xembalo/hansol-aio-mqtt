@@ -350,7 +350,10 @@ def mqttOnConnect(client, userdata, flags, reason_code, properties):
         client.connected_flag = True
         pushMqttConfig(client, HADEVICE)
     else:
-        logging.info("Bad connection Returned code=", reason_code)
+        logging.warning("MQTT connection rejected: %s", reason_code)
+
+def mqttOnConnectFail(client, userdata):
+    logging.warning("MQTT connection attempt failed; will retry")
     
 def mqttOnDisconnect(client, userdata, flags, reason_code, properties):
     logging.info("MQTT disconnected")
@@ -478,6 +481,7 @@ def main():
 
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, MQTT_CLIENT_IDENTIFIER)
         client.on_connect = mqttOnConnect
+        client.on_connect_fail = mqttOnConnectFail
         client.on_disconnect = mqttOnDisconnect
 
         if MQTT_USER != "":
@@ -488,14 +492,10 @@ def main():
         #read device info, only if MQTT is enabled
         readDeviceInfo(session)
 
-        try:
-            logging.info("try to connect")
-            client.connect(MQTT_BROKER_ADDRESS, MQTT_PORT)
-            logging.info("starting the MQTT background loop")  
-            client.loop_start()
-        except:
-            #if connection was not successful, try it in next loop again
-            logging.info("connection was not successful, try it in next loop again")
+        client.reconnect_delay_set(min_delay=1, max_delay=60)
+        client.connect_async(MQTT_BROKER_ADDRESS, MQTT_PORT)
+        logging.info("Starting MQTT background loop; connecting to broker")
+        client.loop_start()
     
     while loopEnabled:
         logging.info("main loop")
