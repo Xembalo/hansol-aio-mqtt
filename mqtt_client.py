@@ -32,7 +32,11 @@ class MqttPublisher:
         self.topic = topic
         self.qos = qos
         self._loop_started = False
-        if self.enabled and device_info is None:
+
+        if not self.enabled:
+            return
+
+        if device_info is None:
             raise ValueError("device_info is required when MQTT is enabled")
 
         self._device = None
